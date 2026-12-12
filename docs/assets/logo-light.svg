@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 474 80">
-  <rect x="4" y="6" width="68" height="68" rx="15" fill="#19876b"/>
-  <path stroke="white" stroke-width="9" d="M21 56V24M38 56V24M55 56V40"/>
-  <text x="90" y="56" font-family="Arial,sans-serif" font-weight="700" font-size="46" fill="#ecfffa">Memguard Mac</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="112" viewBox="0 0 600 112" fill="none">
+  <title>memguard-mac</title>
+  <rect x="8" y="16" width="80" height="80" rx="20" fill="#F4F1EA"/>
+  <rect x="22" y="32" width="52" height="12" rx="3.5" fill="#14161B"/>
+  <rect x="22" y="49" width="35" height="12" rx="3.5" fill="#16794B"/>
+  <rect x="60" y="49" width="14" height="12" rx="3.5" fill="#D94426"/>
+  <rect x="22" y="66" width="52" height="9" rx="3" fill="#94A3B8"/>
+  <text x="108" y="66" fill="#FAFAFA" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="44" font-weight="800" letter-spacing="-1.5">MEMGUARD-MAC</text>
+  <text x="110" y="90" fill="#4ADE80" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" letter-spacing="1.8">ZERO-DAEMON MEMORY GATE · APPLE SILICON</text>
 </svg>
