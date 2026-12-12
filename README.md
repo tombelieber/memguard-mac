@@ -1,9 +1,37 @@
-# Memguard Mac
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-light.svg">
+    <img alt="Memguard Mac" src="./docs/assets/logo-dark.svg" width="390">
+  </picture>
+</p>
 
-Give foreground AI jobs a shared memory budget on Apple Silicon. Each job
-declares its estimated peak before starting. If another job would put the
-total over half of physical RAM, the new command exits with code 75
-without launching. Nothing runs while idle.
+<h3 align="center">Give local AI agents a shared memory budget on Apple Silicon.</h3>
+<p align="center"><a href="#try-it">Quickstart</a> · <a href="#limits-and-privacy">Limits</a> · <a href="https://tomtang3.ai/blog/memguard-mac/">Incident story</a></p>
+<p align="center"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-19876b?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-34565c?style=flat-square"></p>
+
+## Why I built it
+
+At 4:38 a.m. my 128 GB Mac had a kernel panic. Five AI agents were
+loading models in parallel. The incident notes put their combined Python
+memory footprint at about 214 GB, including 87 GB for one process.
+Severe memory pressure likely contributed to the stall. One design flaw
+was clear regardless of the exact crash sequence.
+
+**Two agents can check free memory, see the same 48 GiB, and each decide
+a 32 GiB model fits.** Neither check tells the other agent what is about
+to happen.
+
+Memguard Mac records each reservation before starting the command.
+All participating jobs share half the machine’s physical memory as their
+budget. Here’s what happened in a CLI test with a 64 GiB budget.
+
+| First job | Remaining budget | Second job requesting 32 GiB |
+| --- | ---: | --- |
+| Holding 40 GiB | 24 GiB | Denied before launch (exit 75) |
+| Finished | 64 GiB | Started on retry (exit 0) |
+
+These are reservations. The test used shell commands without loading
+models. No daemon runs between jobs.
 
 ## Try it
 
@@ -49,3 +77,5 @@ randomly named records with only MiB and exclusivity. The next invocation
 removes unlocked records. Leave this directory intact while jobs run.
 
 Run `python3 -B -m unittest -v` for isolated CLI tests. MIT licensed.
+
+Built by [Tom Tang](https://github.com/tombelieber) · [X](https://x.com/Tangwingho) · [Threads](https://www.threads.com/@tomtang3.ai)

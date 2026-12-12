@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 474 80">
+  <rect x="4" y="6" width="68" height="68" rx="15" fill="#19876b"/>
+  <path stroke="white" stroke-width="9" d="M21 56V24M38 56V24M55 56V40"/>
+  <text x="90" y="56" font-family="Arial,sans-serif" font-weight="700" font-size="46" fill="#ecfffa">Memguard Mac</text>
+</svg>
