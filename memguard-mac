@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Coordinate foreground jobs sharing one Apple Silicon memory budget."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+
+
+def reserve(root, capacity, amount, exclusive):
+    root.mkdir(mode=0o700, exist_ok=True, parents=True)
+    if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+        raise ValueError("expected a private state directory (0700)")
+    with (root / "gate").open("a") as gate:
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        used = 0
+        busy = False
+        jobs = 0
+        for path in root.glob("job-*"):
+            with path.open() as record:
+                try:
+                    fcntl.flock(record, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    size, solo = json.load(record)
+                    if type(size) is not int or size <= 0 or type(solo) is not bool:
+                        raise ValueError("invalid active reservation")
+                    used += size
+                    busy |= solo
+                    jobs += 1
+                else:
+                    path.unlink()
+        if amount is None:
+            print(json.dumps(dict(capacity_mib=capacity, reserved_mib=used,
+                                  available_mib=0 if busy else max(0, capacity - used),
+                                  jobs=jobs, exclusive=busy)))
+            return None
+        if busy or (exclusive and jobs) or used + amount > capacity:
+            print(f"Admission denied ({used}/{capacity} MiB reserved, "
+                  f"{amount} MiB requested, exclusive conflict={busy or bool(exclusive and jobs)})",
+                  file=sys.stderr)
+            return None
+        ticket = tempfile.NamedTemporaryFile(dir=root, prefix="job-", delete=False, mode="w")
+        fcntl.flock(ticket, fcntl.LOCK_EX)
+        json.dump([amount, exclusive], ticket)
+        ticket.flush()
+        return ticket
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("status", help="show current reservations as JSON")
+    run = commands.add_parser("run", help="reserve memory for a foreground command")
+    run.add_argument("--mib", type=int, required=True, help="estimated peak in MiB")
+    run.add_argument("--exclusive", action="store_true")
+    run.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    amount = getattr(args, "mib", None)
+    if amount is not None:
+        if amount <= 0 or args.command[:1] != ["--"] or len(args.command) < 2:
+            parser.error("use run --mib POSITIVE_INTEGER [--exclusive] -- COMMAND ...")
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        parser.error("requires native arm64 Python on Apple Silicon macOS")
+    physical = int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"]))
+    capacity = physical // (2 * 1024 * 1024)
+    root = Path.home() / ".memguard-mac"
+    ticket = reserve(root, capacity, amount, getattr(args, "exclusive", False))
+    if ticket is None:
+        return 0 if amount is None else 75
+    with ticket:
+        env = dict(os.environ, MEMGUARD_MAC_MIB=str(amount))
+        # Both processes hold the lock, even if the wrapper exits first.
+        child = subprocess.Popen(args.command[1:], env=env, pass_fds=(ticket.fileno(),))
+        code = child.wait()
+        return code if code >= 0 else 128 - code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
+        print(f"memguard-mac: {error}", file=sys.stderr)
+        sys.exit(1)
